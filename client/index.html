@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collaborative Canvas</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="toolbar">
+    <label class="tool-group">
+      <span class="tool-label">Color</span>
+      <input type="color" id="colorPicker" value="#000000" />
+    </label>
+
+    <label class="tool-group">
+      <span class="tool-label">Size</span>
+      <input type="range" id="brushSize" min="1" max="50" value="4" />
+      <span id="brushSizeValue" class="size-display">4</span>
+    </label>
+
+    <button id="penBtn" class="tool-btn" data-active="true">
+      ✏️ Pen
+    </button>
+    <button id="eraserBtn" class="tool-btn" data-active="false">
+      🧹 Eraser
+    </button>
+
+    <div class="tool-group separator">
+      <button id="undoBtn" class="tool-btn" disabled>↩ Undo</button>
+      <button id="redoBtn" class="tool-btn" disabled>↪ Redo</button>
+    </div>
+
+    <button id="clearBtn" class="tool-btn danger">🗑 Clear All</button>
+
+    <button id="saveCanvasBtn" class="save-btn" title="Save canvas as PNG">
+      💾 Save
+    </button>
+  </div>
+
+  <div id="roomIdDisplay" class="room-id-badge" style="display: none;">
+    <span class="room-label">Room:</span>
+    <span id="roomIdText">000000</span>
+    <button id="copyRoomIdBtn" class="copy-btn" title="Copy Room ID">📋</button>
+  </div>
+
+  <button id="downloadLogsBtn" class="floating-btn" title="Download server logs">
+    📥 Logs
+  </button>
+
+  <!-- TRIPLE-LAYER CANVAS STACK -->
+  <div id="canvas-container">
+    <canvas id="canvas-static"  class="canvas-layer"></canvas>
+    <canvas id="canvas-active"  class="canvas-layer"></canvas>
+    <canvas id="canvas-ui"      class="canvas-layer"></canvas>
+  </div>
+
+  <div id="loginModal" class="modal-overlay">
+    <div class="modal-content">
+      <h2>Welcome to Flam Canvas</h2>
+      
+      <div id="roomChoiceStep">
+        <p>Start collaborating on a shared canvas</p>
+        <div class="room-choice-buttons">
+          <button type="button" id="createRoomBtn" class="choice-btn">
+            ➕ Create Room
+          </button>
+          <button type="button" id="joinRoomBtn" class="choice-btn">
+            🔗 Join Room
+          </button>
+        </div>
+      </div>
+      
+      <div id="createRoomStep" style="display: none;">
+        <p>Creating a new room...</p>
+        <form id="createRoomForm">
+          <input type="text" id="createUsernameInput" placeholder="Your Name" autocomplete="off" required autofocus />
+          <button type="submit">Create & Join</button>
+        </form>
+        <button type="button" class="back-btn" id="backFromCreate">← Back</button>
+      </div>
+      
+      <div id="joinRoomStep" style="display: none;">
+        <p>Enter the 6-digit room code</p>
+        <form id="joinRoomForm">
+          <input type="text" id="roomIdInput" placeholder="Room ID (6 digits)" autocomplete="off" required maxlength="6" pattern="[0-9]{6}" />
+          <input type="text" id="joinUsernameInput" placeholder="Your Name" autocomplete="off" required />
+          <button type="submit">Join Room</button>
+        </form>
+        <p id="joinError" class="error-text" style="display: none;">Room not found. Please check the ID.</p>
+        <button type="button" class="back-btn" id="backFromJoin">← Back</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="canvas.js"></script>
+  <script src="websocket.js"></script>
+  <script src="main.js"></script>
+
+</body>
+</html>

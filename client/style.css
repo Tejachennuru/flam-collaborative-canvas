@@ -1,0 +1,444 @@
+/* ─── RESET & BASE ──────────────────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-primary:   #1a1a2e;
+  --bg-toolbar:   #16213e;
+  --accent:       #e94560;
+  --accent-hover: #c73652;
+  --text-primary: #eaeaea;
+  --text-muted:   #8892b0;
+  --border:       #0f3460;
+  --toolbar-h:    56px;       /* fixed toolbar height - desktop */
+  --toolbar-h-mobile: 110px;  /* toolbar height for mobile (2 rows) */
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;            /* no scrollbars – canvas fills viewport */
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  user-select: none;           /* prevent accidental text selection while drawing */
+}
+
+/* ─── TOOLBAR ───────────────────────────────────────────────────────────────── */
+#toolbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  min-height: var(--toolbar-h);
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  z-index: 100;                /* always above the canvas stack */
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tool-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* Color picker – hide the default chrome, show a clean swatch */
+#colorPicker {
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  padding: 2px;
+}
+#colorPicker::-webkit-color-swatch-wrapper { padding: 0; }
+#colorPicker::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+/* Brush size range input */
+#brushSize {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 90px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  outline: none;
+}
+#brushSize::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+.size-display {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  min-width: 22px;
+  text-align: right;
+}
+
+/* Tool buttons */
+.tool-btn {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tool-btn:hover:not(:disabled) {
+  background: var(--border);
+  border-color: var(--accent);
+}
+.tool-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.tool-btn[data-active="true"] {
+  border-color: var(--accent);
+  background: rgba(233, 69, 96, 0.15);
+}
+.tool-btn.danger:hover:not(:disabled) {
+  background: rgba(233, 69, 96, 0.2);
+  border-color: var(--accent);
+}
+
+/* Separator between button groups */
+.separator {
+  margin-left: 8px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+/* Connected users badge */
+.user-badge {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 3px 10px;
+}
+
+/* ─── CANVAS CONTAINER & TRIPLE-LAYER STACK ─────────────────────────────────── */
+#canvas-container {
+  position: fixed;
+  top: var(--toolbar-h);      /* sit directly below the toolbar */
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--toolbar-h));
+  background: #ffffff;        /* White background for canvas (eraser draws white) */
+}
+
+/*
+  Each <canvas> fills the container and is absolutely stacked.
+  Stacking order (bottom → top): static → active → ui.
+  
+  pointer-events: none on the bottom two layers means ALL mouse/touch
+  events pass through to the top #canvas-ui layer, which is the only
+  one that needs to capture input.
+*/
+.canvas-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+#canvas-static { z-index: 1; pointer-events: none; }
+#canvas-active { z-index: 2; pointer-events: none; }
+#canvas-ui     { z-index: 3; pointer-events: auto; } /* captures input */
+
+/* ─── FLOATING LOGS BUTTON ───────────────────────────────────────────────────── */
+.floating-btn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: var(--bg-toolbar);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.2s;
+}
+
+.floating-btn:hover {
+  background: var(--border);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+/* ─── ROOM ID BADGE (top-right) ─────────────────────────────────────────────── */
+.room-id-badge {
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  z-index: 99;
+  background: var(--bg-toolbar);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.room-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+#roomIdText {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 1.1rem;
+  font-weight: bold;
+  color: var(--accent);
+  letter-spacing: 2px;
+}
+
+.copy-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.copy-btn:hover {
+  background: var(--border);
+}
+
+/* ─── SAVE CANVAS BUTTON (in toolbar, right side) ──────────────────────────────── */
+.save-btn {
+  margin-left: auto;  /* Push to the right side of toolbar */
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 14px;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.save-btn:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  transform: scale(1.02);
+}
+
+.save-btn:active {
+  transform: scale(0.98);
+}
+
+/* ─── LOGIN MODAL ───────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(26, 26, 46, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(5px);
+}
+
+.modal-content {
+  background: var(--bg-toolbar);
+  padding: 2rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  width: 90%;
+  max-width: 360px;
+}
+
+.modal-content h2 {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.modal-content p {
+  color: var(--text-muted);
+  margin-bottom: 1.5rem;
+  font-size: 0.95rem;
+}
+
+.modal-content input {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 1rem;
+  background: var(--bg-primary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-size: 1rem;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.modal-content input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.2);
+}
+
+.modal-content button {
+  width: 100%;
+  padding: 12px;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.modal-content button:hover {
+  background: var(--accent-hover);
+}
+
+/* Room choice buttons */
+.room-choice-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 1rem;
+}
+
+.choice-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.choice-btn:hover {
+  border-color: var(--accent);
+  background: rgba(233, 69, 96, 0.1);
+}
+
+.back-btn {
+  margin-top: 1rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: color 0.2s;
+}
+
+.back-btn:hover {
+  color: var(--text-primary);
+}
+
+.error-text {
+  color: var(--accent);
+  font-size: 0.85rem;
+  margin-top: 0.5rem;
+}
+
+/* ─── MOBILE RESPONSIVE ─────────────────────────────────────────────────────── */
+@media screen and (max-width: 768px) {
+  #toolbar {
+    gap: 6px;
+    padding: 6px 8px;
+    justify-content: center;
+  }
+  
+  .tool-label {
+    display: none;  /* Hide labels on mobile to save space */
+  }
+  
+  .tool-btn {
+    padding: 8px 8px;
+    font-size: 0.75rem;
+  }
+  
+  #colorPicker {
+    width: 28px;
+    height: 28px;
+  }
+  
+  #brushSize {
+    width: 60px;
+  }
+  
+  .separator {
+    margin-left: 4px;
+    padding-left: 8px;
+  }
+  
+  .floating-btn {
+    bottom: 12px;
+    right: 12px;
+    padding: 8px 12px;
+    font-size: 0.8rem;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  #toolbar {
+    gap: 4px;
+    padding: 6px;
+  }
+  
+  .tool-btn {
+    padding: 6px 6px;
+    font-size: 0.7rem;
+  }
+  
+  #brushSize {
+    width: 50px;
+  }
+  
+  .size-display {
+    display: none;  /* Hide size number on very small screens */
+  }
+}
